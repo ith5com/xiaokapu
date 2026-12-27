@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, message, type Shop, type Status } from '../api'
 import { Icon, Scenery, Symbols } from '../art'
 import { sourceURL } from '../site'
-import { applyBrand, Brand, Dialog } from '../ui'
+import { applyBrand, Brand, Dialog, TrialBar } from '../ui'
 import { Buy } from './Buy'
 import { OrderPage } from './OrderPage'
 import { Orders } from './Orders'
@@ -56,6 +56,7 @@ export function Store() {
   const step = view === 'buy' ? 0 : status === 'delivered' ? 3 : status === 'claimed' ? 2 : 1
   return <div className="store" data-view={view}>
     <Symbols />
+    {shop.public && <TrialBar mode={shop} shop />}
     <header className="topbar"><div className="wrap">
       <a href="#" className="home" aria-label={shop.name + '首页'}><Brand info={shop} /></a>
       <nav aria-label="主导航">

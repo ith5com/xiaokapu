@@ -127,6 +127,9 @@ func (a *app) createOrder(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := bind(w, r, &in, 8<<10); err != nil {
 		return nil, err
 	}
+	if a.public {
+		in.Contact = demoContact // 不收集访客资料，其他访客也看得到订单
+	}
 	contact, err := text("联系方式", in.Contact, 3, 80, false)
 	if err != nil {
 		return nil, err
@@ -170,6 +173,15 @@ func (a *app) createOrder(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		if active >= maxOpenOrders {
 			return &userError{429, "未完成的订单太多，请先付款或取消"}
+		}
+		if a.public {
+			var total int
+			if err = tx.QueryRow("SELECT count(*) FROM orders WHERE ip_tag=?", tag).Scan(&total); err != nil {
+				return err
+			}
+			if total >= publicOrders {
+				return &userError{429, "你已经体验了很多次，数据每小时重置，请稍后再来"}
+			}
 		}
 		if _, err = tx.Exec(`INSERT INTO orders(id,key_hash,product_id,product_name,icon,quantity,amount,contact,method,status,ip_tag,created_at,expires_at)
 			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, o.ID, a.fingerprint("order", key), o.ProductID, o.Product, o.Icon, o.Quantity, o.Amount,
@@ -345,6 +357,9 @@ func (a *app) orderAction(w http.ResponseWriter, r *http.Request) (any, error) {
 	note, err := text("备注", in.Note, 0, 200, true)
 	if err != nil {
 		return nil, err
+	}
+	if a.public { // 不保存访客输入的文字
+		ref, note = "", "体验操作"
 	}
 	id, action := r.PathValue("id"), r.PathValue("action")
 	var o order

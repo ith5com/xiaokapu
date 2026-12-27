@@ -6,7 +6,8 @@ export type ShopInfo = {
   images: Partial<Record<'logo' | Method, string>>
 }
 export type Item = { id: number; name: string; description: string; icon: string; price: number; maxQuantity: number; stock: number }
-export type Shop = ShopInfo & { demo: boolean; methods: Method[]; products: Item[] }
+export type Mode = { demo: boolean; public: boolean; promo?: { url: string; text: string } }
+export type Shop = ShopInfo & Mode & { methods: Method[]; products: Item[] }
 export type Order = {
   id: string; productId: number; product: string; icon: string; quantity: number; amount: number
   contact: string; method: Method; status: Status; paymentRef?: string; note?: string

@@ -528,3 +528,70 @@ func TestClientIP(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestPublicDemo(t *testing.T) {
+	a, err := open(t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	if a.openToPublic("javascript:alert(1)", "x") == nil {
+		t.Fatal("推广链接必须是 https")
+	}
+	if err = a.openToPublic("https://example.com/", "看看"); err != nil {
+		t.Fatal(err)
+	}
+	r := &rig{t: t, a: a, ip: "203.0.113.77", clock: time.Now()}
+	a.now = func() time.Time { return r.clock }
+	r.h = a.routes()
+	shop := r.want(200, "GET", "/api/shop", nil)
+	if shop["public"] != true || shop["promo"].(M)["url"] != "https://example.com/" {
+		t.Fatal(shop)
+	}
+	r.want(401, "GET", "/api/admin/orders", nil)
+	r.want(200, "POST", "/api/admin/login", M{})
+	for _, path := range []string{"products", "products/1/cards", "settings", "images/alipay", "telegram", "telegram/test", "telegram/chats", "password"} {
+		r.want(403, "POST", "/api/admin/"+path, M{})
+	}
+	r.want(403, "DELETE", "/api/admin/products/1", nil)
+	r.want(403, "DELETE", "/api/admin/cards/1", nil)
+
+	// 访客写的文字和 IP 不能出现在共用后台里
+	body := M{"product": 1, "quantity": 1, "amount": 1800, "contact": "13800000000", "method": "alipay"}
+	out := r.want(200, "POST", "/api/orders", body)
+	id := out["order"].(M)["id"].(string)
+	r.want(200, "POST", "/api/admin/orders/"+id+"/confirm", M{"ref": "my-advert", "note": "my-advert"})
+	r.want(200, "POST", "/api/admin/orders/"+id+"/refund", M{"ref": "my-advert", "note": "my-advert"})
+	for _, path := range []string{"orders", "logs", "overview"} {
+		_, _, raw := r.do("GET", "/api/admin/"+path, nil)
+		for _, leak := range []string{"13800000000", "my-advert", r.ip} {
+			if bytes.Contains(raw, []byte(leak)) {
+				t.Fatalf("%s 泄露了 %s", path, leak)
+			}
+		}
+	}
+	// 下单次数有上限，重置后恢复，已登录的访客不会被踢出
+	for i := 1; i < publicOrders; i++ {
+		r.clock = r.clock.Add(10 * time.Second)
+		o := r.want(200, "POST", "/api/orders", body)
+		r.want(200, "POST", "/api/orders/"+o["order"].(M)["id"].(string)+"/simulate", M{}, customerHeader, o["key"].(string))
+	}
+	r.clock = r.clock.Add(time.Minute)
+	r.want(429, "POST", "/api/orders", body)
+	if err = a.resetDemo(); err != nil {
+		t.Fatal(err)
+	}
+	r.want(200, "POST", "/api/orders", body)
+	r.want(200, "GET", "/api/admin/overview", nil)
+	if p := r.want(200, "GET", "/api/shop", nil)["products"].([]any)[0].(M); p["id"] != 1.0 {
+		t.Fatal("重置后商品编号变了", p)
+	}
+}
+
+func TestResetOnlyInDemo(t *testing.T) {
+	r := newRig(t)
+	r.stock(1)
+	if r.a.resetDemo() == nil || r.stockLeft() != 1 {
+		t.Fatal("正式店铺不能被重置")
+	}
+}

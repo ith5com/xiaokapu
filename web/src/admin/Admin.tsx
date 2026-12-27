@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { api, ApiError, message, statusName, time, yuan, type Order, type ShopInfo } from '../api'
+import { api, ApiError, message, statusName, time, yuan, type Mode, type Order, type ShopInfo } from '../api'
 import { Icon, Scenery, Symbols } from '../art'
-import { applyBrand, Brand, CopyButton, Money } from '../ui'
+import { applyBrand, Brand, CopyButton, Money, TrialBar } from '../ui'
 import { Orders } from './Orders'
 import { Products, type Product } from './Products'
 import { Logs, Settings } from './Settings'
@@ -28,11 +28,11 @@ export function useData<T>(path: string) {
 }
 
 export default function Admin() {
-  const [info, setInfo] = useState<ShopInfo & { demo: boolean }>()
+  const [info, setInfo] = useState<ShopInfo & Mode>()
   const [signedIn, setSignedIn] = useState<boolean>()
   const [binding, setBinding] = useState(false)
   const [page, setPage] = useState(currentPage)
-  const loadShop = useCallback(() => api<ShopInfo & { demo: boolean }>('/shop').then(v => { applyBrand(v, ' · 后台'); setInfo(v) }), [])
+  const loadShop = useCallback(() => api<ShopInfo & Mode>('/shop').then(v => { applyBrand(v, ' · 后台'); setInfo(v) }), [])
   useEffect(() => {
     loadShop().catch(() => undefined)
     api<{ needsBinding: boolean }>('/admin/session').then(v => { setBinding(v.needsBinding); setSignedIn(!v.needsBinding) }, () => setSignedIn(false))
@@ -52,11 +52,12 @@ export default function Admin() {
         <h2>系统</h2>{(['settings', 'logs'] as const).map(link)}</nav>
     </aside>
     <div className="body">
-      <header className="bar"><span className="bar-logo"><Brand info={info} /></span><h1>{pages[page]}</h1>{info.demo && <span className="test">演示</span>}
+      <header className="bar"><span className="bar-logo"><Brand info={info} /></span><h1>{pages[page]}</h1>{info.demo && <span className="test">{info.public ? '体验' : '演示'}</span>}
         <span className="bar-tools"><a className="link" href="/" target="_blank" rel="noreferrer"><Icon name="external" /><span>查看店铺</span></a>
           <button className="link" onClick={logout} aria-label="退出"><Icon name="logout" /><span>退出</span></button></span></header>
       <main>
-        {info.demo && <p className="note">演示模式：不会真实收款，重启后数据会重置。</p>}
+        {info.public && <TrialBar mode={info} />}
+        {info.demo && !info.public && <p className="note">演示模式：不会真实收款，重启后数据会重置。</p>}
         {!info.demo && location.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(location.hostname) &&
           <p className="note warn">当前没有使用 HTTPS，密码可能被窃取。正式营业前请先配置域名和证书。</p>}
         {page === 'home' && <Home />}
@@ -70,7 +71,7 @@ export default function Admin() {
   </div>
 }
 
-function Login({ info, binding, done, bind }: { info: ShopInfo & { demo: boolean }; binding: boolean; done: () => void; bind: (on: boolean) => void }) {
+function Login({ info, binding, done, bind }: { info: ShopInfo & Mode; binding: boolean; done: () => void; bind: (on: boolean) => void }) {
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [key, setKey] = useState<{ secret: string; uri: string }>()
@@ -101,6 +102,14 @@ function Login({ info, binding, done, bind }: { info: ShopInfo & { demo: boolean
   }
   const codeField = <label className="field" key="code"><span>6 位动态码</span>
     <span className="input"><Icon name="shield" /><input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} placeholder={binding ? '请输入动态码' : '首次登录不用填'} inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required={binding} /></span></label>
+  if (info.public) return <main className="login"><form className="panel" onSubmit={submit}>
+    <div className="login-head"><Brand info={info} /><Scenery /></div>
+    <h1>体验店主后台</h1>
+    <p className="muted">不用密码，点一下就能进。可以试着确认收款和发货，其他访客也会看到你的操作。</p>
+    {error && <p className="error" role="alert">{error}</p>}
+    <button className="primary wide" disabled={busy}>{busy ? '请稍候…' : '进入后台'}<Icon name="right" /></button>
+    <a className="link" href="/">返回店铺</a>
+  </form></main>
   return <main className="login"><form className="panel" onSubmit={submit}>
     <div className="login-head"><Brand info={info} /><Scenery /></div>
     <h1>{binding ? '绑定验证器' : '店主管理后台'}</h1>

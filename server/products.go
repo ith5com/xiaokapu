@@ -65,9 +65,11 @@ func (a *app) shop(http.ResponseWriter, *http.Request) (any, error) {
 	out := struct {
 		settings
 		Demo     bool     `json:"demo"`
+		Public   bool     `json:"public"`
+		Promo    *promo   `json:"promo,omitempty"`
 		Methods  []string `json:"methods"`
 		Products []item   `json:"products"`
-	}{Demo: a.demo, Products: []item{}}
+	}{Demo: a.demo, Public: a.public, Promo: a.promo, Products: []item{}}
 	err := a.tx(func(tx *sql.Tx) (err error) {
 		if err = a.expireOrders(tx); err != nil {
 			return

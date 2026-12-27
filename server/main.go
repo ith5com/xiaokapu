@@ -40,7 +40,8 @@ func main() {
 	if command == "healthcheck" {
 		os.Exit(healthcheck(addr))
 	}
-	demo := os.Getenv("DEMO") == "true"
+	public := os.Getenv("DEMO") == "public"
+	demo := public || os.Getenv("DEMO") == "true"
 	if demo && command != "" && command != "serve" {
 		// 打开演示数据会重置数据库，不能在店铺运行时执行。
 		log.Fatal("演示模式不支持这个命令")
@@ -51,6 +52,11 @@ func main() {
 	}
 	defer a.db.Close()
 	a.trustProxy = os.Getenv("TRUST_PROXY") == "true"
+	if public {
+		if err = a.openToPublic(os.Getenv("PROMO_URL"), env("PROMO_TEXT", "了解更多")); err != nil {
+			log.Fatal(err)
+		}
+	}
 
 	switch command {
 	case "", "serve":
@@ -125,7 +131,7 @@ func open(dir string, demo bool) (*app, error) {
 		err = a.createOwner()
 	}
 	if err == nil && demo {
-		err = a.seedDemo()
+		err = a.resetDemo()
 	}
 	if err != nil {
 		db.Close()
@@ -145,11 +151,18 @@ func (a *app) serve(addr string) error {
 	go func() {
 		ticker := time.NewTicker(time.Minute)
 		defer ticker.Stop()
+		hour := a.now().Unix() / 3600
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
+				if now := a.now().Unix() / 3600; a.public && now != hour {
+					hour = now
+					if err := a.resetDemo(); err != nil {
+						log.Print("重置体验数据失败：", err)
+					}
+				}
 				if err := a.tx(a.expireOrders); err != nil {
 					log.Print("释放过期订单失败：", err)
 				}
@@ -166,7 +179,9 @@ func (a *app) serve(addr string) error {
 		a.background.Wait()
 	}()
 	log.Print("已启动，监听 ", addr)
-	if a.demo {
+	if a.public {
+		log.Print("公开体验模式，任何人都能进入后台，数据每小时重置")
+	} else if a.demo {
 		log.Print("演示模式，不会真实收款。后台密码 ", demoPassword)
 	}
 	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import logo from './logo.svg'
-import type { ShopInfo } from './api'
+import type { Mode, ShopInfo } from './api'
 import { Icon } from './art'
+import { sourceURL } from './site'
 
 const luminance = (rgb: number[]) => {
   const [r, g, b] = rgb.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
@@ -13,6 +14,14 @@ function hue([r, g, b]: number[]) {
   if (!range) return 221
   const h = max === r ? (g - b) / range : max === g ? 2 + (b - r) / range : 4 + (r - g) / range
   return h * 60
+}
+
+/** 公开体验页面顶部的说明和入口。 */
+export function TrialBar({ mode, shop }: { mode: Mode; shop?: boolean }) {
+  return <aside className="trial" aria-label="体验说明"><p><strong>体验页面</strong>商品和卡密都是虚构的，不会真实收款，数据每小时重置。</p>
+    <nav aria-label="体验入口">{shop && <a href="/admin">看店主后台</a>}
+      {sourceURL && <a href={sourceURL} target="_blank" rel="noreferrer">免费下载源码</a>}
+      {mode.promo && <a className="promo" href={mode.promo.url} target="_blank" rel="noreferrer">{mode.promo.text}</a>}</nav></aside>
 }
 
 export function applyBrand(info: ShopInfo, suffix = '') {

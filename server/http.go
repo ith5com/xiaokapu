@@ -25,6 +25,8 @@ type app struct {
 	db          *sql.DB
 	dir         string
 	demo        bool
+	public      bool // 公开体验：任何人都能进后台，但只能处理订单
+	promo       *promo
 	trustProxy  bool
 	now         func() time.Time
 	box         cipher.AEAD
@@ -32,6 +34,12 @@ type app struct {
 	limits      limiter
 	background  sync.WaitGroup
 	telegramAPI string
+}
+
+// promo 是体验页面上的推广链接。
+type promo struct {
+	URL  string `json:"url"`
+	Text string `json:"text"`
 }
 
 // userError 是可以直接显示给用户的错误。其他错误只写日志。
@@ -64,10 +72,15 @@ func (a *app) routes() http.Handler {
 			respond(w, data, err)
 		})
 	}
+	const orderActions = "POST /api/admin/orders/{id}/{action}"
 	admin := func(pattern string, h handler) {
 		open(pattern, 240, func(w http.ResponseWriter, r *http.Request) (any, error) {
 			if err := a.requireAdmin(r); err != nil {
 				return nil, err
+			}
+			// 访客共用一个后台，只放行查看和处理订单，防止有人留下广告或破坏数据。
+			if a.public && r.Method != "GET" && r.Method != "HEAD" && pattern != orderActions {
+				return nil, &userError{403, "体验页面只能处理订单，不能修改商品和设置。下载源码后可以完整使用"}
 			}
 			return h(w, r)
 		})
@@ -99,7 +112,7 @@ func (a *app) routes() http.Handler {
 	admin("DELETE /api/admin/cards/{id}", a.deleteCard)
 	admin("GET /api/admin/orders", a.listOrders)
 	admin("GET /api/admin/orders/{id}/cards", a.adminOrderCards)
-	admin("POST /api/admin/orders/{id}/{action}", a.orderAction)
+	admin(orderActions, a.orderAction)
 	admin("GET /api/admin/settings", a.readSettings)
 	admin("POST /api/admin/settings", a.saveSettings)
 	admin("POST /api/admin/images/{name}", a.saveImage)
@@ -118,6 +131,9 @@ func (a *app) routes() http.Handler {
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		h.Set("Cache-Control", "no-store")
+		if a.public {
+			h.Set("X-Robots-Tag", "noindex, nofollow")
+		}
 		mux.ServeHTTP(w, r)
 	})
 }
@@ -181,7 +197,11 @@ func (a *app) tx(f func(*sql.Tx) error) error {
 
 // record 写操作日志。不要把卡密、密钥或令牌写进 detail。
 func (a *app) record(tx *sql.Tx, r *http.Request, action, detail string) error {
-	_, err := tx.Exec("INSERT INTO logs(time,action,detail,ip) VALUES(?,?,?,?)", a.now().UnixMilli(), action, detail, a.clientIP(r))
+	ip := a.clientIP(r)
+	if a.public {
+		ip = "" // 其他访客也能看到日志
+	}
+	_, err := tx.Exec("INSERT INTO logs(time,action,detail,ip) VALUES(?,?,?,?)", a.now().UnixMilli(), action, detail, ip)
 	return err
 }
 

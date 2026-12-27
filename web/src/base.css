@@ -84,3 +84,9 @@ dialog form{display:grid;gap:16px}
   .link:not(:disabled):hover{text-decoration:underline;text-underline-offset:3px}
 }
 @media(prefers-reduced-motion:no-preference){button,a,.choice{transition:color .16s,background-color .16s,border-color .16s,box-shadow .16s,transform .16s,filter .16s}}
+
+.trial{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 22px;padding:9px 18px;background:#fff5dd;color:#6f4406;font-size:13px;line-height:1.6}
+.trial strong{margin-right:8px;padding:2px 8px;border-radius:6px;background:#94590a;color:#fff;font-weight:600}
+.trial nav{display:flex;flex-wrap:wrap;gap:4px 16px}
+.trial a{color:#7a4607;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.admin .trial{justify-content:space-between;border-radius:12px}

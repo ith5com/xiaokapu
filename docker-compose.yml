@@ -5,6 +5,8 @@ services:
     environment:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       DEMO: ${DEMO:-false}
+      PROMO_URL: ${PROMO_URL:-}
+      PROMO_TEXT: ${PROMO_TEXT:-了解更多}
       # 只有反向代理能访问本服务时才能信任代理头。不要把下面的端口改成对外开放。
       TRUST_PROXY: "true"
     ports:

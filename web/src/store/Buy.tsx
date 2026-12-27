@@ -7,7 +7,7 @@ import { saveReceipt } from './receipts'
 export function Buy({ shop, reload }: { shop: Shop; reload: () => Promise<void> }) {
   const [selected, setSelected] = useState(() => shop.products.find(p => p.stock > 0)?.id)
   const [quantity, setQuantity] = useState(1)
-  const [contact, setContact] = useState('')
+  const [contact, setContact] = useState(shop.public ? 'visitor@example.com' : '')
   const [method, setMethod] = useState<Method | undefined>(shop.methods[0])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -58,9 +58,9 @@ export function Buy({ shop, reload }: { shop: Shop; reload: () => Promise<void> 
       </section>
       <section className="buy-section">
         <h2><label htmlFor="contact">联系方式</label></h2>
-        <div className="input"><Icon name="mail" /><input id="contact" value={contact} onChange={e => setContact(e.target.value)} required minLength={3} maxLength={80}
+        <div className="input"><Icon name="mail" /><input id="contact" value={contact} onChange={e => setContact(e.target.value)} readOnly={shop.public} required minLength={3} maxLength={80}
           placeholder="邮箱、手机号或微信号" autoComplete="email" autoCapitalize="off" spellCheck={false} /></div>
-        <p className="tip"><Icon name="shield" />订单有问题时，店主会用它联系你。请勿填写密码或验证码。</p>
+        <p className="tip"><Icon name="shield" />{shop.public ? '体验页面不收集联系方式，已自动填好。' : '订单有问题时，店主会用它联系你。请勿填写密码或验证码。'}</p>
       </section>
       <section className="buy-section">
         <h2 id="pay">选择支付方式</h2>
