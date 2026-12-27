@@ -1,0 +1,35 @@
+services:
+  shop:
+    build: .
+    restart: unless-stopped
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DEMO: ${DEMO:-false}
+      # 只有反向代理能访问本服务时才能信任代理头。不要把下面的端口改成对外开放。
+      TRUST_PROXY: "true"
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # 自动申请 HTTPS 证书：docker compose --profile https up -d
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    depends_on: [shop]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+volumes:
+  data:
+  caddy:

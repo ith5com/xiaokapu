@@ -1,0 +1,9 @@
+.git
+.env
+**/node_modules
+**/data
+web/dist
+server/static/assets
+server/static/index.html
+xiaokapu
+docs

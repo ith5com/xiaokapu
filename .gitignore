@@ -1,0 +1,9 @@
+node_modules/
+web/dist/
+server/static/*
+!server/static/placeholder.html
+/xiaokapu
+data/
+.env
+.DS_Store
+/server/xiaokapu
